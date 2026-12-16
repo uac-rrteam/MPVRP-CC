@@ -1,0 +1,43 @@
+{
+  "title": "Fonts",
+  "description": "Each array of fonts creates a priority-based order. The first font in the array should be the ideal font, followed by sensible, web-safe fallbacks",
+  "prefix": "font",
+  "items": [
+    {
+      "name": "Display",
+      "description": "Headings and interface text: Source Sans 3, a sans-serif companion to Source Serif 4.",
+      "value": [
+        "'Source Sans 3'",
+        "Segoe UI",
+        "Roboto",
+        "Helvetica Neue",
+        "Arial",
+        "sans-serif"
+      ]
+    },
+    {
+      "name": "Base",
+      "description": "Body text: Source Serif 4, a serif with optical sizes, close to the look of a LaTeX paper.",
+      "value": [
+        "'Source Serif 4'",
+        "Georgia",
+        "Cambria",
+        "Times New Roman",
+        "serif"
+      ]
+    },
+    {
+      "name": "Mono",
+      "description": "Monospace font for code and preformatted text.",
+      "value": [
+        "'Source Code Pro'",
+        "ui-monospace",
+        "Cascadia Code",
+        "Menlo",
+        "Consolas",
+        "DejaVu Sans Mono",
+        "monospace"
+      ]
+    }
+  ]
+}

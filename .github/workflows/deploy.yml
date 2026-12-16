@@ -46,6 +46,8 @@ jobs:
         working-directory: web
         env:
           PAGES_BASE: /MPVRP-CC/
+          PROBLEM_PDF_URL: ${{ vars.PROBLEM_PDF_URL }}
+          UTILITIES_REPOSITORY_URL: ${{ vars.UTILITIES_REPOSITORY_URL }}
         run: npm run build
 
       - name: Configure Pages

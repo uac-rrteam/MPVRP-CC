@@ -1,5 +1,7 @@
 # GitHub Pages migration plan
 
+> **2026-10-18 update:** The public frontend has since moved from React/Vite to a single Eleventy page rebuilt on Eleventy Excellent with Markdown. The TypeScript scorer, GitHub Actions submission flow, and standalone visualizer remain. The phase notes below describe the earlier migration history.
+
 Updated: 2026-09-30
 
 ## Goal and boundaries
