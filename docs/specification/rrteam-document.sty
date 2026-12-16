@@ -1,0 +1,69 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{rrteam-document}[2026/10/17 RRTeam project document style]
+
+\RequirePackage{fontspec}
+\RequirePackage{graphicx}
+\RequirePackage{xcolor}
+\RequirePackage[a4paper,left=20mm,right=20mm,top=22mm,bottom=27mm,headheight=15pt]{geometry}
+\RequirePackage{fancyhdr}
+\RequirePackage{titlesec}
+\RequirePackage{booktabs}
+\RequirePackage{amsmath}
+\RequirePackage{datetime}
+\RequirePackage[numbers,square]{natbib}
+\RequirePackage{hyperref}
+\setmainfont{RobotoSlab-Regular.ttf}[
+  Path=fonts/,BoldFont=RobotoSlab-Bold.ttf,
+  ItalicFont=RobotoSlab-Regular.ttf,ItalicFeatures={FakeSlant=.2},
+  BoldItalicFont=RobotoSlab-Bold.ttf,BoldItalicFeatures={FakeSlant=.2}]
+
+\definecolor{RRTeamBlue}{RGB}{0,93,185}
+\definecolor{RRTeamPale}{RGB}{245,250,253}
+\definecolor{RRTeamInk}{RGB}{28,43,51}
+\hypersetup{colorlinks=true,linkcolor=RRTeamBlue,urlcolor=RRTeamBlue,citecolor=RRTeamBlue}
+\color{RRTeamInk}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\setlength{\headheight}{18pt}
+
+\titleformat{\section}{\Large\bfseries\color{black}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{black}}{\thesubsection}{0.7em}{}
+
+\makeatletter
+\newcommand{\rr@subtitle}{}
+\newcommand{\subtitle}[1]{\gdef\rr@subtitle{#1}}
+
+\newcommand{\rrteamlogos}{%
+  \includegraphics[height=12mm]{assets/ifri_logo.png}\hspace{10mm}%
+  \includegraphics[height=11mm]{assets/lrsia_logo.png}\hspace{10mm}%
+  \includegraphics[height=12mm]{assets/uac_logo.png}%
+}
+
+\newcommand{\makecover}{%
+  \hypersetup{pageanchor=false}%
+  \begin{titlepage}
+    \thispagestyle{empty}
+    \vspace*{48mm}
+    \begin{center}
+      {\fontsize{30}{38}\selectfont\bfseries\color{RRTeamBlue}\@title\par}
+      \ifx\rr@subtitle\@empty\else
+        \vspace{8mm}{\large\color{RRTeamInk}\rr@subtitle\par}
+      \fi
+      \vspace{38mm}
+      {\large\bfseries\@author\par}
+      \vspace{5mm}{\normalsize\@date\par}
+    \end{center}
+    \vfill
+    \begin{center}\rrteamlogos\end{center}
+    \vspace*{10mm}
+  \end{titlepage}
+  \setcounter{page}{1}%
+  \hypersetup{pageanchor=true}%
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\makeatother

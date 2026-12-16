@@ -1,0 +1,18 @@
+/* Source Code Pro: SIL Open Font License 1.1 (see licenses/source-fonts.md).
+   Google Sans Flex: SIL Open Font License 1.1 (see licenses/google-sans-flex-font.md). */
+@font-face {
+  font-family: 'Source Code Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url('../fonts/source/source-code-pro-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+/* Google Sans Flex with weight and slant axes: italics use the slant axis. */
+@font-face {
+  font-family: 'Google Sans Flex';
+  font-style: oblique 0deg 10deg;
+  font-display: swap;
+  font-weight: 1 1000;
+  src: url('../fonts/google-sans-flex/google-sans-flex-latin-slnt-normal.woff2') format('woff2-variations');
+}

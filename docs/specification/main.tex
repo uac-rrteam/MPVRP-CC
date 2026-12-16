@@ -1,0 +1,522 @@
+% Overleaf: set Main document to main.tex and Compiler to LuaLaTeX.
+% Locally: run `latexmk -lualatex main.tex` from this folder.
+% Regenerate the instance table with `python make_instances_table.py` when the benchmark changes.
+\documentclass[11pt,a4paper]{article}
+\usepackage{rrteam-document}
+\usepackage{amssymb}
+\usepackage{fancyvrb}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage[skip=5pt]{caption}
+\usepackage{needspace}
+
+\setlist{itemsep=0.15em,topsep=0.3em}
+\fvset{fontsize=\small,frame=single,framesep=2mm,rulecolor=\color{black!25},samepage=true}
+% File names in monospace; long paths may break after a slash.
+\ExplSyntaxOn
+\NewDocumentCommand{\file}{m}
+  {
+    \tl_set:Nn \l_tmpa_tl {#1}
+    \tl_replace_all:Nnn \l_tmpa_tl {/} {/\allowbreak}
+    \texttt{\tl_use:N \l_tmpa_tl}
+  }
+\ExplSyntaxOff
+\setlength{\emergencystretch}{3em}
+
+\title{The Multi-Product Vehicle Routing Problem with Changeover Costs}
+\subtitle{Problem statement, benchmark instances and file formats}
+\author{Ratheil Houndji and Rosas Behoundja}
+\date{December 2026}
+
+\begin{document}
+\makecover
+
+\section*{Summary}
+The \textbf{Multi-Product Vehicle Routing Problem with Changeover Costs (MPVRP-CC)}
+asks how a shared, heterogeneous fleet should distribute several products from
+depots with limited stocks to geographically dispersed customers. A vehicle may
+perform several trips during its schedule and carry a different product on each
+of them, but every loading pays a \emph{changeover cost} that depends on the
+product it carried before. This document is the reference description of the
+problem, of the benchmark of 100 instances, and of the instance and solution
+file formats. The data, the tools and the leaderboard are available on the
+website of the benchmark, \url{https://uac-rrteam.github.io/MPVRP-CC}.
+
+\renewcommand{\contentsname}{\textcolor{black}{Contents}}
+\hypersetup{linkcolor=black}
+\setcounter{tocdepth}{1}
+\tableofcontents
+\hypersetup{linkcolor=RRTeamBlue}
+\clearpage
+
+% ---------------------------------------------------------------------------
+\section{Problem statement}
+
+The MPVRP-CC studies how a shared fleet can distribute several products from a
+set of depots to customers when the sequence of trips and of loaded products
+affects the cost. A solution decides which vehicles to use, where they load,
+which customers they visit, how much they deliver, and in which order the
+products are transported. It must satisfy every demand while balancing travel
+distance against the cost of preparing and loading the vehicles.
+
+The problem arises in many sectors, including petroleum distribution, chemicals,
+food, agriculture, pharmaceuticals and waste collection. These sectors differ in
+practice, but they share the same planning challenge: a vehicle may perform
+several trips and carry different products over the course of its schedule.
+
+\subsection{Network and resources}
+
+The network contains the following resources.
+
+\begin{description}[leftmargin=1.5em]
+  \item[Vehicles ($K$).] A heterogeneous fleet. Each vehicle $k \in K$ has a
+    capacity $Q_k$, a home garage $g_k$, and an initial product configuration
+    $p_k^0$.
+  \item[Products ($P$).] The goods to distribute, indexed by $p$ or $q \in P$.
+  \item[Garages ($G$).] The locations where the vehicles start and end their
+    schedules.
+  \item[Depots ($D$).] The supply locations where products are stored and
+    loaded. Depot $d$ holds a limited initial stock $I_{dp}$ of each product $p$.
+  \item[Stations ($C$).] The customers. Station $c$ has a demand $q_{cp}$ for
+    each product $p$, and requests at least one product.
+\end{description}
+
+Every garage, depot and station has a position in the plane. The travel cost
+$c_{ij}$ between two locations is their Euclidean distance, rounded to the
+nearest integer.
+
+\subsection{Vehicle schedules and mini-trips}
+
+A vehicle leaves its home garage, performs a sequence of \textbf{mini-trips},
+and returns to the same garage. Each mini-trip has two phases:
+
+\begin{enumerate}
+  \item \textbf{one loading operation}: the vehicle visits a depot and loads a
+    single product;
+  \item \textbf{one or more deliveries}: the vehicle visits stations and
+    delivers that product until the load is empty.
+\end{enumerate}
+
+A vehicle therefore carries a single product during a mini-trip, but may carry
+another product on its next one. Figure~\ref{fig:example} shows two vehicle
+schedules on a small network.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/example-schedules.png}
+  \caption{Two vehicle schedules. Each vehicle leaves its garage, performs
+    mini-trips made of one loading at a depot and one or more deliveries, and
+    returns to its garage. Every loading pays a changeover cost from the
+    previous product (or from the initial product $p_k^0$). Station $c_2$
+    receives $P_1$ from both vehicles (split delivery).}
+  \label{fig:example}
+\end{figure}
+
+\subsection{Changeover costs}
+
+The changeover cost is the operational cost of preparing a vehicle for the
+product loaded on its next mini-trip. It is not only a penalty for switching
+products: the loading operation itself may require preparation, handling,
+inspection or equipment setup. Depending on the sector, it covers:
+
+\begin{itemize}
+  \item cleaning, purging, washing, drying or decontamination of the cargo hold;
+  \item reconfiguration of tanks, compartments, hoses, pumps or temperature settings;
+  \item labour, consumables, and equipment wear;
+  \item handling, safety inspections, and quality or certification procedures;
+  \item waiting time, vehicle downtime, and loss of availability;
+  \item administrative and coordination work before departure.
+\end{itemize}
+
+The cost is given by a \textbf{directed matrix} $C = (C_{pq})$: loading product
+$q$ on a vehicle whose current configuration is $p$ costs $C_{pq}$. Since the
+matrix is directed, a transition from $p$ to $q$ may cost more or less than the
+reverse transition. Two further rules apply.
+
+\begin{itemize}
+  \item \textbf{Initial configuration.} The starting configuration $p_k^0$ of
+    each vehicle is part of the instance. The first loading is therefore charged
+    $C_{p_k^0 q}$, before any delivery takes place.
+  \item \textbf{Positive diagonal.} Reloading the same product still costs
+    $C_{pp} > 0$. This small cost reflects the unavoidable work of any loading
+    operation.
+\end{itemize}
+
+\subsection{Split deliveries}
+
+A station's demand for a product may exceed the capacity of a vehicle, or be
+served more cheaply by several vehicles. The problem therefore allows
+\textbf{split deliveries}, under three rules:
+
+\begin{itemize}
+  \item the total quantity delivered to a station for a product equals its demand;
+  \item a vehicle may visit the same station several times only if each visit
+    delivers a different product;
+  \item for a given product, a vehicle serves a given station \textbf{at most
+    once} over its whole schedule.
+\end{itemize}
+
+For example, a vehicle may serve station~4 with product~1 on its first
+mini-trip and come back with product~2 on a later one. It may not return to
+station~4 with product~1: if that demand must be split, another vehicle
+delivers the remaining quantity.
+
+\subsection{Objective}
+
+The objective is to minimise the total travel distance of the fleet plus all
+changeover costs, including the first loading of each vehicle:
+\[
+  \min Z \;=\;
+  \underbrace{\sum_{k \in K} \sum_{(i,j) \in A} c_{ij}\, n_{ijk}}_{\text{travel distance}}
+  \;+\;
+  \underbrace{\sum_{k \in K^{+}} \Bigl( C_{p_k^0\, p_{k1}} + \sum_{t=2}^{|T_k|} C_{p_{k,t-1}\, p_{kt}} \Bigr)}_{\text{changeover costs}},
+\]
+where $A$ is the set of arcs, $n_{ijk}$ is the number of times vehicle $k$
+travels from $i$ to $j$, $K^{+}$ is the set of vehicles that perform at least one
+mini-trip, $T_k$ is the ordered list of mini-trips of vehicle $k$, and $p_{kt}$
+is the product loaded for its $t$-th mini-trip.
+
+This creates the central trade-off of the problem: the shortest routes are not
+always the cheapest. A slightly longer plan may avoid costly changeovers, while
+a compact plan may require more product transitions.
+
+\subsection{Feasibility conditions}
+
+All constraints are hard. A solution is feasible if and only if:
+
+\begin{enumerate}[label=\textbf{C\arabic*.},leftmargin=2.4em]
+  \item every station receives exactly its demand for each product;
+  \item the quantity loaded for a mini-trip does not exceed the vehicle capacity $Q_k$;
+  \item the quantities loaded at each depot stay within its stock $I_{dp}$ of each product;
+  \item every mini-trip carries exactly one product;
+  \item a vehicle visits a station only for a product that the station demands;
+  \item a vehicle serves a given station at most once for a given product,
+    although it may return with a different product;
+  \item every vehicle used starts at its home garage and ends its schedule there;
+  \item the mini-trips of a vehicle form a single, connected path.
+\end{enumerate}
+
+The problem has no time windows, no service times, no depot replenishment and
+no access restrictions. It is NP-hard, since it contains the travelling
+salesman problem as a special case: with one product, one vehicle whose capacity
+covers the total demand, and one depot at the garage, an optimal solution is a
+single mini-trip that forms a shortest tour of the depot and the stations.
+
+% ---------------------------------------------------------------------------
+\section{Benchmark instances}
+
+The benchmark contains 100 synthetic instances produced by the instance
+generator of the project. They range from very small networks to larger ones.
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Dimension & Range \\
+\midrule
+Customers (stations) & 3 to 50 \\
+Vehicles & 1 to 10 \\
+Depots & 1 to 8 \\
+Products & 2 to 6 \\
+Garages & 1 to 5 \\
+Requests (positive customer--product demands) & 5 to 265 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Generation factors}
+
+Besides the size, five factors control the character of each instance.
+Table~\ref{tab:factors} gives their levels and the number of instances at each
+level. The level \emph{Mixed} means that the level is not the same everywhere in
+the instance, but varies across its vehicles, customers or depots.
+
+\begin{description}[leftmargin=1.5em]
+  \item[Changeover cost.] Weight of the changeover costs relative to the
+    distances. In \emph{High} instances, changeovers weigh heavily, so the
+    sequence of products on each vehicle matters as much as the routing.
+  \item[Fleet capacity.] Capacity of the vehicles relative to the demand. Low
+    capacity forces many mini-trips and split deliveries; large capacity lets a
+    few mini-trips serve many customers.
+  \item[Demand.] Level of the customer demands.
+  \item[Depot stock.] Level of the initial depot stocks. Low stocks make the
+    allocation of depots to customers tighter.
+  \item[Topology.] Spatial layout: locations spread randomly over the plane
+    (\emph{Uniform}), grouped into dense areas separated by long distances
+    (\emph{Clustered}), or aligned along an elongated strip (\emph{Corridor}).
+\end{description}
+
+\begin{table}[H]
+  \centering
+  \caption{Generation factors and number of instances per level.}
+  \label{tab:factors}
+  \begin{tabular}{ll}
+  \toprule
+  Factor & Levels (number of instances) \\
+  \midrule
+  Changeover cost & Normal (34), Mixed (33), High (33) \\
+  Fleet capacity & Low (23), Medium (23), Large (23), Mixed (31) \\
+  Demand & Low (19), Medium (30), High (26), Mixed (25) \\
+  Depot stock & Low (28), Medium (24), High (25), Mixed (23) \\
+  Topology & Uniform (37), Clustered (24), Corridor (39) \\
+  \bottomrule
+  \end{tabular}
+\end{table}
+
+The changeover matrices are integer-valued. Every diagonal entry is drawn from
+the low range $[25, 150]$. Off-diagonal entries are drawn from the
+\emph{normal} range $[1001, 3500]$, the \emph{high} range $[4501, 15000]$, or,
+in \emph{mixed} matrices, from either range arc by arc. All bounds are
+inclusive. Appendix~\ref{app:instances} lists the characteristics of every
+instance.
+
+\subsection{Two scenarios}
+
+Every instance exists in two versions with the same identifier, fleet,
+locations, capacities, initial configurations, stocks and demands:
+
+\begin{itemize}
+  \item the \textbf{official} version, with the changeover matrix described
+    above (folder \file{data/instances/in/});
+  \item a \textbf{zero-cost} version, in which every entry of the matrix,
+    including the diagonal, is zero (folder \file{data/instances/out/}).
+\end{itemize}
+
+Comparing the solutions of the two versions shows how changeover costs
+influence vehicle use, product sequences, depot choices and routes. Only the
+official instances are used for the leaderboard.
+
+\subsection{Reference solutions}
+
+Every instance comes with a feasible \textbf{reference solution}
+(\file{data/solutions/in/} and \file{data/solutions/out/}). The reference
+objectives of the official instances are frozen in
+\file{data/reference\_scores.v1.json}. Reference solutions are \emph{not}
+proven optimal: a submitted solution may improve on them.
+
+% ---------------------------------------------------------------------------
+\section{Instance file format}
+
+\subsection{File name}
+
+Each instance is a plain-text file named \file{MPVRP\_A\_sB\_dC\_pD.dat}, where
+\file{A} is the instance number from \file{001} to \file{100}, \file{B} the
+number of stations, \file{C} the number of depots, and \file{D} the number of
+products. For example, \file{MPVRP\_001\_s36\_d8\_p3.dat} is instance~1, with 36
+stations, 8 depots and 3 products.
+
+\subsection{Structure}
+
+The sections of the file always appear in this order:
+
+\begin{Verbatim}
+# <uuid>
+NbProducts NbDepots NbGarages NbStations NbVehicles
+<transition cost matrix: NbProducts lines>
+<vehicles: NbVehicles lines>
+<depots: NbDepots lines>
+<garages: NbGarages lines>
+<stations: NbStations lines>
+\end{Verbatim}
+
+Values are separated by spaces or tabs. Apart from the identifier on the first
+line, every value is an integer written without a decimal point (\file{18.0} is
+rejected). Identifiers start at~1 and are consecutive within each category. The
+file contains no comments or blank lines.
+
+\begin{description}[leftmargin=1.5em]
+  \item[Identifier.] The first line is a UUID shared by the two versions of the
+    instance, for example \file{\# c01ab718-9a2c-4a7d-bb95-f37e2a389409}.
+  \item[Dimensions.] The second line gives the number of products, depots,
+    garages, stations and vehicles.
+  \item[Transition cost matrix.] \file{NbProducts} lines of \file{NbProducts}
+    non-negative integers. The value on row $p$ and column $q$ is $C_{pq}$, the
+    cost of loading product $q$ when the current configuration is $p$. The
+    matrix may be asymmetric.
+  \item[Vehicles.] One line per vehicle: \file{ID Capacity HomeGarage
+    InitialProduct}. The capacity is positive; the initial product gives the
+    configuration from which the first loading is charged.
+  \item[Depots.] One line per depot: \file{ID X Y Stock\_P1 \ldots{} Stock\_Pn}.
+    Stocks are non-negative, and the total stock of each product covers its
+    total demand.
+  \item[Garages.] One line per garage: \file{ID X Y}.
+  \item[Stations.] One line per station: \file{ID X Y Demand\_P1 \ldots{}
+    Demand\_Pn}. Demands are non-negative, and every station requests at least
+    one product.
+\end{description}
+
+\subsection{Example}
+
+The following instance has 2 products, 1 depot, 2 garages, 3 stations and 2
+vehicles. Both vehicles are based at garage~1; vehicle~1 is initially
+configured for product~1 and vehicle~2 for product~2.
+
+\begin{Verbatim}
+# c01ab718-9a2c-4a7d-bb95-f37e2a389409
+2 1 2 3 2
+42 1018
+1562 87
+1 20000 1 1
+2 20000 1 2
+1 82 64 57914 82626
+1 98 50
+2 57 26
+1 24 42 0 4278
+2 4 38 1344 2350
+3 57 31 0 2319
+\end{Verbatim}
+
+\subsection{Distances}
+
+Distances are not stored in the file. They are computed from the integer
+coordinates as the Euclidean distance rounded to the nearest integer:
+\[
+  c_{ij} = \operatorname{round}\Bigl(\sqrt{(x_i - x_j)^2 + (y_i - y_j)^2}\Bigr).
+\]
+
+% ---------------------------------------------------------------------------
+\section{Solution file format}
+
+\subsection{File name}
+
+A solution is a plain-text \file{.dat} file. The solution of instance
+\file{MPVRP\_001\_s36\_d8\_p3.dat} is named \file{Sol\_001\_s36\_d8\_p3.dat}; the
+short form \file{Sol\_001.dat} is also recognised.
+
+\subsection{Vehicle schedules}
+
+Every vehicle used is described by two lines, followed by an empty line.
+
+\paragraph{Route line.} The route of the vehicle from departure to return:
+\begin{Verbatim}
+ID: Garage - Depot [Load] - Station (Delivery) - ... - Garage
+\end{Verbatim}
+A garage is written with its identifier, a depot is followed by the quantity
+loaded in square brackets, and a station by the quantity delivered in
+parentheses. Identifiers are local to their category: depot~1, garage~1 and
+station~1 are three different locations.
+
+\paragraph{Product and cost line.} The product configuration and the cumulative
+changeover cost at every stop of the route, except the final garage:
+\begin{Verbatim}
+ID: Product(CumulativeCost) - Product(CumulativeCost) - ...
+\end{Verbatim}
+Products are numbered from \file{0} to \file{NbProducts - 1} in solution files.
+The first entry is the initial configuration of the vehicle, with a cumulative
+cost of~0. At each depot, the entry gives the product loaded, and the cumulative
+cost increases by the changeover cost of that loading. The product line
+therefore has exactly one element fewer than the route line.
+
+\subsection{Summary lines}
+
+After the last vehicle, the file ends with six lines:
+\begin{enumerate}
+  \item the number of vehicles used;
+  \item the number of product changes, which counts only changes between
+    different products;
+  \item the total changeover cost, which includes every loading, the
+    same-product ones included;
+  \item the total distance;
+  \item the processor used to compute the solution;
+  \item the computation time in seconds.
+\end{enumerate}
+
+\needspace{20\baselineskip}
+\subsection{Example}
+
+A feasible solution of the example instance:
+
+\begin{Verbatim}
+1: 1 - 1 [1344] - 2 (1344) - 1
+1: 0(0.00) - 0(42.00) - 0(42.00)
+
+2: 1 - 1 [8947] - 1 (4278) - 2 (2350) - 3 (2319) - 1
+2: 1(0.00) - 1(87.00) - 1(87.00) - 1(87.00) - 1(87.00)
+
+2
+0
+129.00
+399.00
+Intel Core i7-10700K
+0.245
+\end{Verbatim}
+
+Vehicle~1 leaves garage~1, loads 1344 units of product~0 at depot~1, delivers
+them to station~2 and returns. Vehicle~2 loads 8947 units of product~1, serves
+stations 1, 2 and 3, and returns to garage~1. Neither vehicle changes product,
+but each first loading pays a diagonal cost ($42$ and $87$), for a total
+changeover cost of $129$ and a total distance of $399$.
+
+\subsection{Validity}
+
+A solution file is valid when its schedules satisfy conditions C1--C8 and the
+following format rules: each vehicle appears at most once; each mini-trip starts
+with a positive load at a depot and contains at least one delivery; the
+quantity loaded for a mini-trip equals the quantity it delivers; and the
+cumulative costs and summary lines match the values recomputed from the routes.
+The solution checker of the project reports every violated rule:
+\begin{Verbatim}
+uv run python -m tools.check_solution \
+  --instance-path data/instances/in/MPVRP_001_s36_d8_p3.dat \
+  --solution-path data/solutions/in/Sol_001_s36_d8_p3.dat
+\end{Verbatim}
+
+% ---------------------------------------------------------------------------
+\section{Evaluation}
+
+Submissions are evaluated on the 100 official instances, and each solution is
+evaluated independently. For a feasible solution of instance $i$, the evaluator
+recomputes its cost $C_i$ (distance plus changeover cost) without trusting the
+values written in the file, and compares it with the reference objective $R_i$:
+\[
+  g_i = 100 \times \frac{C_i - R_i}{R_i}.
+\]
+A lower gap is better; a negative gap improves on the reference. Missing,
+unreadable or infeasible solutions do not count as feasible, and no penalty
+value is assigned to them.
+
+\begin{itemize}
+  \item A run with feasible solutions for all 100 instances is
+    \textbf{complete}. Complete runs are ranked by the mean of their 100 gaps.
+  \item Other runs are \textbf{partial}. They are ordered by the number of
+    feasible solutions, then by the mean gap over those solutions.
+\end{itemize}
+
+Submissions are made through pull requests on the GitHub repository. The
+detailed rules are in \file{docs/scoring-v1.md} and \file{SUBMITTING.md}.
+
+% ---------------------------------------------------------------------------
+\section*{How to cite}
+\addcontentsline{toc}{section}{How to cite}
+
+If you use the MPVRP-CC, its instances or its tools, please cite the benchmark
+website \citep{houndji2026mpvrpcc} and the related research work
+\citep{houndji2026milp,behoundja2026thesis}.
+
+\clearpage
+\bibliographystyle{plainnat}
+\addcontentsline{toc}{section}{References}
+\bibliography{main}
+
+% ---------------------------------------------------------------------------
+\clearpage
+\appendix
+\section{Characteristics of the instances}
+\label{app:instances}
+
+Table~\ref{tab:instances} lists the 100 official instances: the number of
+vehicles $|K|$, stations $|C|$, depots $|D|$, garages $|G|$ and products $|P|$,
+and the level of each generation factor. Changeover (Ch.): N = Normal,
+X = Mixed, H = High. Capacity (Cap.), demand (Dem.) and stock (Stk.):
+L = Low, M = Medium, H = High (Large for capacity), X = Mixed. Topology (Top.):
+U = Uniform, C = Clustered, R = Corridor.
+
+\begin{table}[H]
+  \centering
+  \caption{Characteristics of the 100 benchmark instances.}
+  \label{tab:instances}
+  \scriptsize
+  \setlength{\tabcolsep}{2.6pt}
+  \input{instances-table.tex}
+\end{table}
+
+\end{document}

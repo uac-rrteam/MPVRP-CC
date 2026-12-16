@@ -1,0 +1,184 @@
+---
+layout: base.njk
+permalink: /index.html
+templateEngineOverride: njk,md
+---
+
+<header class="title-block">
+<h1>The Multi-Product Vehicle Routing Problem with Changeover Costs</h1>
+<p class="authors"><a href="https://rosasbehoundja.github.io/">Rosas Behoundja</a> and <a href="https://ratheil.info/">Ratheil Houndji</a></p>
+<div class="logos">
+<a href="{{ site.teamUrl }}"><img src="{{ site.base }}assets/images/logo-rrteam.webp" width="170" height="160" alt="RR team"></a>
+<img src="{{ site.base }}assets/images/logo-lrsia.webp" width="451" height="160" alt="LRSIA">
+<a href="https://uac-ifri.bj/home/"><img src="{{ site.base }}assets/images/logo-ifri.webp" width="216" height="160" alt="IFRI"></a>
+<a href="https://uac.bj/"><img src="{{ site.base }}assets/images/logo-uac.webp" width="150" height="160" alt="Université d'Abomey-Calavi"></a>
+</div>
+</header>
+
+<nav class="toc" aria-label="Contents">
+<h2 class="toc__title">Contents</h2>
+<ol>
+<li><a href="#the-problem">The problem</a></li>
+<li><a href="#instances">Instances</a></li>
+<li><a href="#tools">Tools</a></li>
+<li><a href="#file-formats">File formats</a></li>
+<li><a href="#leaderboard">Leaderboard</a></li>
+<li><a href="#contact">Contact</a></li>
+<li><a href="#research-work">Research work</a> · <a href="#how-to-cite">How to cite</a></li>
+</ol>
+</nav>
+
+<div class="content">
+
+The **MPVRP-CC** is a vehicle routing problem in which a shared fleet delivers several products from depots to customers. A vehicle may make several trips during its schedule. Each time it loads, it pays a *changeover cost* that depends on the product it carried before. This page presents the problem, a benchmark of 100 instances, and the tools we use to generate, check and visualise solutions.
+
+## The problem
+
+The network contains four kinds of resources:
+
+- **Vehicles**: a heterogeneous fleet. Each vehicle has a capacity, a home garage and an initial product configuration.
+- **Garages**: where vehicles start and end their schedules.
+- **Depots**: where products are stored, with limited stock, and loaded onto vehicles.
+- **Stations** (customers): each has a demand for one or more products.
+
+A vehicle leaves its garage, performs a sequence of **mini-trips**, and returns to the same garage. A mini-trip is one loading of a single product at a depot followed by one or more deliveries. A vehicle carries only one product during a mini-trip, but it may carry another product on its next one.
+
+**Changeover costs.** Every loading pays a cost from a directed matrix, indexed by the previous product and the new one. It models cleaning, reconfiguration, inspection and other preparation work. Because the matrix is directed, switching from product *p* to *q* may cost more or less than switching back. The first loading is evaluated from the vehicle's initial configuration, and reloading the same product still has a small positive cost.
+
+**Split deliveries.** A station's demand for a product may be shared among several vehicles. A given vehicle serves each station at most once per product.
+
+**Objective.** Minimise the total travel distance of the fleet plus the sum of all changeover costs, while meeting every demand without exceeding depot stocks or vehicle capacities.
+
+<figure id="flow-example" class="flow-figure">
+<img src="{{ site.base }}assets/images/mpvrp-cc-example.webp" width="1733" height="1244" alt="A network with two garages, two depots and four stations. Vehicle 1 loads P1 at D1 for stations c1 and c2, then P2 at D2 for c3. Vehicle 2 loads P2 at D2 for c4, then P1 at D2 for c2.">
+<figcaption>Two vehicle schedules. Each vehicle leaves its garage, performs mini-trips made of one loading and one or more deliveries, and returns to its garage. Every loading pays a changeover cost from the previous product. Station c<sub>2</sub> receives P<sub>1</sub> from both vehicles (split delivery).</figcaption>
+</figure>
+<script src="{{ site.base }}assets/js/flow-example.js" defer></script>
+
+The full specification, with the problem statement, the benchmark instances, the file formats and the evaluation rules, is in the [MPVRP-CC specification (PDF)]({{ site.problemPdfUrl or site.fallbackProblemUrl }}).
+
+## Instances
+
+The benchmark contains **100 synthetic instances** produced by our instance generator:
+
+| Dimension | Range |
+| --- | --- |
+| Customers (stations) | 3 – 50 |
+| Vehicles | 1 – 10 |
+| Depots | 1 – 8 |
+| Products | 2 – 6 |
+| Garages | 1 – 5 |
+| Requests (positive customer–product demands) | 5 – 265 |
+
+Five generation factors control the character of each instance. *Mixed* means the level varies within the instance.
+
+| Factor | Levels (number of instances) |
+| --- | --- |
+| Changeover cost | Normal (34), Mixed (33), High (33) |
+| Fleet capacity | Low (23), Medium (23), Large (23), Mixed (31) |
+| Demand | Low (19), Medium (30), High (26), Mixed (25) |
+| Depot stock | Low (28), Medium (24), High (25), Mixed (23) |
+| Topology | Uniform (37), Clustered (24), Corridor (39) |
+
+Every instance exists in two versions with the same fleet, locations, stocks and demands: the **official** version with changeover costs, used for the leaderboard, and a **zero-cost** version in which all changeover costs are zero. Each instance comes with a feasible **reference solution**. Reference solutions are not proven optimal.
+
+**Download:** <a href="{{ site.base }}assets/benchmarks/mpvrp-cc-instances.zip" download>instances (ZIP)</a> · <a href="{{ site.base }}assets/benchmarks/mpvrp-cc-reference-solutions.zip" download>reference solutions (ZIP)</a>
+
+The instances and reference solutions are released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): you may use and share them, including commercially, as long as you credit the work (see [How to cite](#how-to-cite)).
+
+## Tools
+
+The tools are written in Python 3.12 and live in the [GitHub repository]({{ site.repository }}). Clone it and install the dependencies with [uv](https://docs.astral.sh/uv/):
+
+```text
+git clone {{ site.repository }}.git
+cd MPVRP-CC
+uv sync
+```
+
+**Instance generator.** Creates new instances with a chosen number of vehicles, depots, garages, stations and products, and the generation levels above.
+
+```text
+uv run python -m tools.instances.generate -v 3 -d 2 -g 1 -s 10 -p 2 --seed 42 -o my-instances
+```
+
+**Solution checker.** Verifies a solution against its instance (routes, loads, stocks, capacities, demands) and recomputes its cost without trusting the values written in the file.
+
+```text
+uv run python -m tools.check_solution \
+  --instance-path data/instances/in/MPVRP_001_s36_d8_p3.dat \
+  --solution-path data/solutions/in/Sol_001_s36_d8_p3.dat
+```
+
+**Visualiser.** The [route visualiser]({{ site.base }}visualizer/) runs in the browser. Enter an instance number to load the instance and its reference solution, or upload your own solution. It replays each vehicle's route step by step, with depot stocks and mini-trips.
+
+<figure>
+<a href="{{ site.base }}visualizer/"><img src="{{ site.base }}assets/images/visualizer.webp" width="1600" height="900" alt="The route visualiser showing instance 3: a map with coloured vehicle routes between garages, depots and stations, a side panel with metrics, and playback controls." loading="lazy"></a>
+<figcaption>The route visualiser replaying the reference solution of instance 3.</figcaption>
+</figure>
+
+## File formats
+
+Instances and solutions are plain-text `.dat` files. The [instance format]({{ site.repository }}/blob/main/docs/instance_format.md) describes the dimensions, transition matrix, vehicles, depots, garages and stations. The [solution format]({{ site.repository }}/blob/main/docs/solution_format.md) gives, for each vehicle, one route line and one product-and-cost line:
+
+```text
+1: 1 - 1 [1344] - 2 (1344) - 1
+1: 0(0.00) - 0(42.00) - 0(42.00)
+```
+
+## Leaderboard
+
+Submissions are scored on the 100 official instances. For each feasible solution we compute its gap to the reference cost; **a lower mean gap is better**, and a negative gap improves on the reference. Runs that solve all 100 instances are ranked in the *complete* table, the others in the *partial* table. To take part, follow the [submission instructions]({{ site.fallbackSubmittingUrl }}).
+
+{% include "leaderboard.njk" %}
+
+## Contact
+
+This benchmark is maintained by Ratheil Houndji and Rosas Behoundja of the [RR team]({{ site.teamUrl }}) at IFRI, Université d'Abomey-Calavi. We welcome questions, corrections, and collaboration with research teams and industrial partners, for example on a real-world case study.
+
+- Ratheil Houndji: <a href="mailto:{{ site.contactEmail }}?subject=MPVRP-CC">{{ site.contactEmail }}</a>
+- Rosas Behoundja: <a href="mailto:{{ site.secondContactEmail }}?subject=MPVRP-CC">{{ site.secondContactEmail }}</a>
+
+## Research work
+
+Research output on the MPVRP-CC so far:
+
+- R. Behoundja, R. Houndji, J.-E. Codo, G. Adohounblessi, F. Folly and M.-A. Akouete (2026, Aug.). *A MILP Framework for Multi-Product Vehicle Routing Problem with Changeover Costs*. Research poster, Deep Learning Indaba, Lagos, Nigeria. [PDF](https://rosasbehoundja.github.io/assets/media/pdfs/DLI2026_X_MPVRP-CC.pdf)
+- R. Behoundja and R. Houndji (2026). *Exact and hybrid methods to solve the multi-product vehicle routing problem with changeover costs*. Bachelor's thesis, Institut de Formation et de Recherche en Informatique, Université d'Abomey-Calavi. [PDF](https://drive.google.com/file/d/1jv42BepCdC1Rve_ceZQTBvj8YgkfQ1c7/view?usp=sharing)
+
+### How to cite
+
+If you use the MPVRP-CC, its instances or its tools in your work, please cite this page and the related research work:
+
+{% raw %}
+```text
+@misc{houndji2026mpvrpcc,
+  author       = {Houndji, R. and Behoundja, R.},
+  title        = {{MPVRP-CC}: The Multi-Product Vehicle Routing Problem with Changeover Costs},
+  howpublished = {Benchmark website},
+  year         = {2026},
+  url          = {https://uac-rrteam.github.io/MPVRP-CC}
+}
+
+@misc{houndji2026milp,
+  author       = {Houndji, R. and Behoundja, R. and Codo, J.-E. and Adohounblessi, G. and Folly, F. and Akouete, M.-A.},
+  title        = {A {MILP} Framework for Multi-Product Vehicle Routing Problem with Changeover Costs},
+  howpublished = {Poster, Deep Learning Indaba},
+  address      = {Lagos, Nigeria},
+  month        = aug,
+  year         = {2026},
+  url          = {https://rosasbehoundja.github.io/assets/media/pdfs/DLI2026_X_MPVRP-CC.pdf}
+}
+
+@thesis{behoundja2026thesis,
+  author      = {Behoundja, R. and Houndji, R.},
+  title       = {Exact and hybrid methods to solve the multi-product vehicle routing problem with changeover costs},
+  type        = {Bachelor's thesis},
+  institution = {Institut de Formation et de Recherche en Informatique, Universit{\'e} d'Abomey-Calavi},
+  year        = {2026},
+  url         = {https://drive.google.com/file/d/1jv42BepCdC1Rve_ceZQTBvj8YgkfQ1c7/view?usp=sharing}
+}
+```
+{% endraw %}
+
+</div>

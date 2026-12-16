@@ -1,0 +1,25 @@
+<div class="leaderboard">
+  <div class="leaderboard-tabs" role="tablist" aria-label="Leaderboard type">
+    <button id="complete-tab" class="leaderboard-tab is-active" type="button" role="tab" aria-controls="complete-panel" aria-selected="true">Complete runs</button>
+    <button id="partial-tab" class="leaderboard-tab" type="button" role="tab" aria-controls="partial-panel" aria-selected="false">Partial runs</button>
+  </div>
+  <div id="complete-panel" role="tabpanel" aria-labelledby="complete-tab">
+    <div class="table-container"><table><thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Method</th><th scope="col">Mean gap</th><th scope="col">Accepted</th></tr></thead><tbody>
+      {% for row in leaderboard.complete %}
+      <tr><td>{{ row.rank }}</td><td>{{ row.best.teamName | escape }}</td><td>{{ row.best.method | escape or '—' }}</td><td>{{ row.gap }}</td><td>{{ row.acceptedDate }}</td></tr>
+      {% else %}
+      <tr><td colspan="5" class="empty-results">No accepted complete runs yet.</td></tr>
+      {% endfor %}
+    </tbody></table></div>
+  </div>
+  <div id="partial-panel" role="tabpanel" aria-labelledby="partial-tab" hidden>
+    <div class="table-container"><table><thead><tr><th scope="col">Rank</th><th scope="col">Team</th><th scope="col">Feasible</th><th scope="col">Mean gap</th><th scope="col">Accepted</th></tr></thead><tbody>
+      {% for row in leaderboard.partial %}
+      <tr><td>{{ row.rank }}</td><td>{{ row.best.teamName | escape }}</td><td>{{ row.best.feasibleCount }}/100</td><td>{{ row.gap }}</td><td>{{ row.acceptedDate }}</td></tr>
+      {% else %}
+      <tr><td colspan="5" class="empty-results">No accepted partial runs yet.</td></tr>
+      {% endfor %}
+    </tbody></table></div>
+  </div>
+  <p class="fine-print">Scoring version {{ leaderboard.scoringVersion }} · <a href="{{ site.repository }}/blob/main/docs/scoring-v1.md">Scoring rules</a></p>
+</div>
