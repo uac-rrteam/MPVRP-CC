@@ -14,6 +14,8 @@ for (const [source, destination] of [
 }
 await cp(resolve(root, 'leaderboard/runs.json'), resolve(target, 'leaderboard.json'));
 await cp(resolve(root, 'mpvrp-cc-startup.zip'), resolve(target, 'mpvrp-cc-startup.zip'));
+// The specification PDF is built with LuaLaTeX in docs/specification/ and committed.
+await cp(resolve(root, 'docs/specification/main.pdf'), resolve(target, 'mpvrp-cc-specification.pdf'));
 await rm(resolve(target, 'examples'), { recursive: true, force: true });
 
 // Each download groups the official and zero-cost datasets in named folders.

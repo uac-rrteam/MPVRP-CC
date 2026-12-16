@@ -5,15 +5,14 @@ templateEngineOverride: njk,md
 ---
 
 <header class="title-block">
-<div class="logos">
-<a href="https://uac.bj/"><img src="{{ site.base }}assets/images/logo-uac.webp" width="150" height="160" alt="Université d'Abomey-Calavi"></a>
-<a href="https://uac-ifri.bj/home/"><img src="{{ site.base }}assets/images/logo-ifri.webp" width="216" height="160" alt="IFRI"></a>
-<img src="{{ site.base }}assets/images/logo-lrsia.webp" width="451" height="160" alt="LRSIA">
-<a href="{{ site.teamUrl }}"><img src="{{ site.base }}assets/images/logo-rrteam.webp" width="170" height="160" alt="RR team"></a>
-</div>
 <h1>The Multi-Product Vehicle Routing Problem with Changeover Costs</h1>
-<p class="authors"><a href="https://rosasbehoundja.github.io/">Rosas Behoundja</a> and <a href="https://ratheil.info/">Ratheil Houndji</a><br><a href="{{ site.teamUrl }}">RR team</a> · IFRI · LRSIA · Université d'Abomey-Calavi</p>
-<p class="quick-links"><a href="{{ site.problemPdfUrl or site.fallbackProblemUrl }}">Problem statement</a> · <a href="#instances">Data</a> · <a href="#tools">Tools</a> · <a href="{{ site.repository }}">GitHub</a> · <a href="#contact">Contact</a></p>
+<p class="authors"><a href="https://rosasbehoundja.github.io/">Rosas Behoundja</a> and <a href="https://ratheil.info/">Ratheil Houndji</a></p>
+<div class="logos">
+<a href="{{ site.teamUrl }}"><img src="{{ site.base }}assets/images/logo-rrteam.webp" width="170" height="160" alt="RR team"></a>
+<img src="{{ site.base }}assets/images/logo-lrsia.webp" width="451" height="160" alt="LRSIA">
+<a href="https://uac-ifri.bj/home/"><img src="{{ site.base }}assets/images/logo-ifri.webp" width="216" height="160" alt="IFRI"></a>
+<a href="https://uac.bj/"><img src="{{ site.base }}assets/images/logo-uac.webp" width="150" height="160" alt="Université d'Abomey-Calavi"></a>
+</div>
 </header>
 
 <nav class="toc" aria-label="Contents">
@@ -56,7 +55,7 @@ A vehicle leaves its garage, performs a sequence of **mini-trips**, and returns 
 </figure>
 <script src="{{ site.base }}assets/js/flow-example.js" defer></script>
 
-The full definition, with the mathematical model, is in the [problem statement]({{ site.problemPdfUrl or site.fallbackProblemUrl }}).
+The full specification, with the problem statement, the benchmark instances, the file formats and the evaluation rules, is in the [MPVRP-CC specification (PDF)]({{ site.problemPdfUrl or site.fallbackProblemUrl }}).
 
 ## Instances
 
@@ -89,20 +88,26 @@ The instances and reference solutions are released under [CC BY 4.0](https://cre
 
 ## Tools
 
-The tools are written in Python 3.12 and live in the [GitHub repository]({{ site.repository }}). Clone it and install the dependencies with `uv sync`.
+The tools are written in Python 3.12 and live in the [GitHub repository]({{ site.repository }}). Clone it and install the dependencies with [uv](https://docs.astral.sh/uv/):
+
+```text
+git clone {{ site.repository }}.git
+cd MPVRP-CC
+uv sync
+```
 
 **Instance generator.** Creates new instances with a chosen number of vehicles, depots, garages, stations and products, and the generation levels above.
 
 ```text
-uv run mpvrp-generate -v 3 -d 2 -g 1 -s 10 -p 2 --seed 42
+uv run python -m tools.instances.generate -v 3 -d 2 -g 1 -s 10 -p 2 --seed 42 -o my-instances
 ```
 
 **Solution checker.** Verifies a solution against its instance (routes, loads, stocks, capacities, demands) and recomputes its cost without trusting the values written in the file.
 
 ```text
-uv run mpvrp-check-solution \
-  --instance-path MPVRP_001_s36_d8_p3.dat \
-  --solution-path Sol_001_s36_d8_p3.dat
+uv run python -m tools.check_solution \
+  --instance-path data/instances/in/MPVRP_001_s36_d8_p3.dat \
+  --solution-path data/solutions/in/Sol_001_s36_d8_p3.dat
 ```
 
 **Visualiser.** The [route visualiser]({{ site.base }}visualizer/) runs in the browser. Enter an instance number to load the instance and its reference solution, or upload your own solution. It replays each vehicle's route step by step, with depot stocks and mini-trips.

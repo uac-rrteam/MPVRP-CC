@@ -70,7 +70,7 @@ After the last vehicle block, the canonical file ends with six summary lines:
 2
 0
 129.00
-1385.07
+399.00
 Intel Core i7-10700K
 0.245
 ```

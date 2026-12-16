@@ -13,7 +13,7 @@ html { scroll-behavior: smooth; }
 
 /* Page layout: content column with a contents sidebar on wide screens. */
 .article {
-  inline-size: min(100% - 2 * var(--space-s-m), 66rem);
+  inline-size: min(100% - 2 * var(--space-s), 74rem);
   margin-inline: auto;
 }
 main.article { padding-block: var(--space-l-xl) var(--space-xl); }
@@ -48,15 +48,15 @@ main.article > * + * { margin-block-start: var(--space-s); }
 }
 
 /* Title block */
-.title-block { padding-block-end: var(--space-s); border-block-end: var(--stroke); }
+.title-block { padding-block-end: var(--space-s); border-block-end: var(--stroke); text-align: center; }
 .title-block > * + * { margin-block-start: var(--space-xs); }
 .title-block h1 {
-  font-size: var(--size-step-4);
-  line-height: var(--leading-flat, 1.1);
+  font-size: var(--size-step-2);
+  line-height: var(--leading-fine, 1.2);
   max-inline-size: 30ch;
+  margin-inline: auto;
 }
 .authors { color: var(--color-text-accent); }
-.quick-links { font-size: var(--size-step-min-1); }
 
 /* Contents */
 .toc {
@@ -70,11 +70,11 @@ main.article > * + * { margin-block-start: var(--space-s); }
 
 /* Section headings with a self-link */
 .article h2 {
-  font-size: var(--size-step-2);
+  font-size: var(--size-step-1);
   margin-block-start: var(--space-xl);
   scroll-margin-block-start: var(--space-s);
 }
-.article h3 { font-size: var(--size-step-1); margin-block-start: var(--space-m); }
+.article h3 { font-size: 1.15em; margin-block-start: var(--space-m); }
 .heading-anchor {
   margin-inline-start: 0.35em;
   color: var(--color-text-accent);
@@ -180,20 +180,29 @@ a[href^='http']::after { content: none !important; }
 /* The contents box keeps a compact heading. */
 .toc .toc__title {
   margin-block: 0 var(--space-2xs);
-  font-size: var(--size-step-0);
+  font-size: 1rem;
 }
 
-/* Typography: Source Serif 4 for reading, Source Sans 3 for headings and interface. */
+/* Typography: Google Sans Flex for the whole page, Source Code Pro for code. */
+/* Body text: 16px on small screens up to 18px on wide ones (the template goes up to 22px). */
+body { font-size: clamp(1rem, 0.94rem + 0.25vw, 1.125rem); }
+/* Small text (contents, tables, captions, the example) stays below the body size. */
 body {
-  letter-spacing: normal;
+  --size-step-min-1: clamp(0.875rem, 0.84rem + 0.15vw, 0.9375rem);
+  --size-step-min-2: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+}
+/* Google Sans Flex is tight at text sizes: open the body text a little. */
+body {
+  letter-spacing: 0.012em;
+  word-spacing: 0.04em;
   font-optical-sizing: auto;
 }
 h1, h2, h3,
-.toc, .quick-links, .authors, .fine-print, .site-footer,
+.toc, .authors, .fine-print, .site-footer,
 figcaption, table, .leaderboard-tab, .flow {
   font-family: var(--font-display);
-  letter-spacing: normal;
 }
+h1, h2, h3 { letter-spacing: normal; word-spacing: normal; }
 h1, h2, h3 { font-weight: 650; }
 .title-block h1 { font-weight: 700; letter-spacing: -0.01em; }
 .toc .toc__title { font-weight: 650; }
@@ -204,11 +213,11 @@ pre, code { font-family: var(--font-mono); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-s) var(--space-m);
-  margin-block-end: var(--space-s);
+  justify-content: center;
+  gap: var(--space-xs) var(--space-s);
 }
 .logos a { padding: 0 !important; }
-.logos img { block-size: 3rem; inline-size: auto; }
+.logos img { block-size: 2.25rem; inline-size: auto; }
 
 /* Interactive example */
 .flow-figure .flow { display: grid; gap: var(--space-xs); }
@@ -376,3 +385,19 @@ pre, code { font-family: var(--font-mono); }
 .flow-map .flow-node:focus-visible { outline: none; }
 .flow-token .flow-token-ring { fill: none; stroke: none; }
 .flow-token.is-active .flow-token-ring, .flow-token.is-active circle.flow-token-ring { stroke: var(--color-gold); stroke-width: 3; fill: none; }
+
+/* Connecting stops by dragging */
+.flow-token { pointer-events: none; }
+.flow-map.is-building .flow-node { touch-action: none; }
+.flow-map.is-dragging, .flow-map.is-dragging .flow-node { cursor: grabbing; }
+.flow-map.is-building .flow-node.is-current { cursor: grab; }
+.flow-node.is-current rect, .flow-node.is-current circle { stroke: var(--color-gold); stroke-width: 4; }
+.flow-node.is-target rect, .flow-node.is-target circle { stroke: var(--color-gray-900); stroke-width: 4; }
+.flow-drag {
+  fill: none;
+  stroke: var(--color-gold);
+  stroke-width: 3;
+  stroke-dasharray: 6 5;
+  stroke-linecap: round;
+  pointer-events: none;
+}

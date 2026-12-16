@@ -5,9 +5,9 @@
   "items": [
     {
       "name": "Display",
-      "description": "Headings and interface text: Source Sans 3, a sans-serif companion to Source Serif 4.",
+      "description": "Headings and interface text: Google Sans Flex.",
       "value": [
-        "'Source Sans 3'",
+        "'Google Sans Flex'",
         "Segoe UI",
         "Roboto",
         "Helvetica Neue",
@@ -17,13 +17,14 @@
     },
     {
       "name": "Base",
-      "description": "Body text: Source Serif 4, a serif with optical sizes, close to the look of a LaTeX paper.",
+      "description": "Body text: Google Sans Flex, the same font as the headings.",
       "value": [
-        "'Source Serif 4'",
-        "Georgia",
-        "Cambria",
-        "Times New Roman",
-        "serif"
+        "'Google Sans Flex'",
+        "Segoe UI",
+        "Roboto",
+        "Helvetica Neue",
+        "Arial",
+        "sans-serif"
       ]
     },
     {

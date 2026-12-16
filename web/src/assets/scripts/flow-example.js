@@ -157,8 +157,8 @@
   const widget = html(`
     <div class="flow">
       <div class="flow-modes" role="tablist" aria-label="Example mode">
-        <button type="button" role="tab" data-mode="watch" aria-selected="true">Watch the example</button>
-        <button type="button" role="tab" data-mode="build" aria-selected="false">Build your own</button>
+        <button type="button" role="tab" data-mode="build" aria-selected="true">Build your own</button>
+        <button type="button" role="tab" data-mode="watch" aria-selected="false">Watch the example</button>
       </div>
       <svg class="flow-map" viewBox="0 0 800 400" role="img" aria-labelledby="flow-title">
         <title id="flow-title">Two vehicles serving four stations from two depots</title>
@@ -191,7 +191,7 @@
           Planning for:
           ${vehicles.map(v => `<button type="button" data-vehicle="${v.id}" aria-pressed="${v.id === 1}">Vehicle ${v.id}<small>capacity ${v.capacity}, from ${v.home}</small></button>`).join('')}
         </div>
-        <p class="flow-hint">Click a <b>depot</b> to load one product, then <b>stations</b> to deliver it, and finally the vehicle's <b>home garage</b>. Every trip must be fully delivered before the next loading.</p>
+        <p class="flow-hint"><b>Drag</b> from the vehicle's current stop (gold ring) to the next one, or click the next stop: a <b>depot</b> to load one product, <b>stations</b> to deliver it, and finally the vehicle's <b>home garage</b>. Every trip must be fully delivered before the next loading.</p>
         <form class="flow-load" hidden>
           <span>Load at <b data-depot></b>:</span>
           <select aria-label="Product to load"></select>
@@ -235,6 +235,7 @@
     el('path', { d: 'M0,0 L10,5 L0,10 z', class: `flow-arrow flow-arrow--${kind}` }, m);
   }
   const legLayer = el('g', {}, svg);
+  const dragLine = el('path', { class: 'flow-drag', visibility: 'hidden' }, svg);
   const nodeLayer = el('g', {}, svg);
   const info = {}, nodeEls = {};
   for (const [name, n] of Object.entries(nodes)) {
@@ -257,7 +258,7 @@
 
   figure.querySelector('img')?.replaceWith(widget);
   const caption = figure.querySelector('figcaption');
-  if (caption) caption.innerHTML = 'Two vehicles share the work. Each mini-trip is one loading at a depot followed by deliveries, and every loading pays a changeover cost from the previous product (or from the initial configuration). In the example, station c<sub>2</sub> receives P<sub>1</sub> from both vehicles (split delivery). Watch it, or build your own solution and compare its cost.';
+  if (caption) caption.innerHTML = 'Two vehicles share the work. Each mini-trip is one loading at a depot followed by deliveries, and every loading pays a changeover cost from the previous product (or from the initial configuration). In the example, station c<sub>2</sub> receives P<sub>1</sub> from both vehicles (split delivery). Build your own solution by connecting the stops, compare its cost, or watch the example.';
 
   const $ = sel => widget.querySelector(sel);
   const slider = $('input[type=range]');
@@ -270,7 +271,7 @@
 
   // ---------- State ----------
   const myPlan = { 1: [], 2: [] };
-  let mode = 'watch';
+  let mode = 'build';
   let source = 'example';
   let active = 1;
   let pendingDepot = null;
@@ -311,6 +312,8 @@
         el('path', { d: partial(l.q, Math.min(1, (time - l.t0) / (l.t1 - l.t0))), class: `flow-leg flow-leg--${kind}`, 'marker-end': `url(#flow-arrow-${kind})`, ...dash }, legLayer);
       }
     }
+    const here = mode === 'build' && !s.vs[active].done ? currentNode(active) : null;
+    for (const [name, g] of Object.entries(nodeEls)) g.classList.toggle('is-current', name === here);
     for (const v of vehicles) {
       const st = s.vs[v.id];
       const off = v.id === 1 ? -5 : 5;
@@ -395,7 +398,7 @@
     closeLoadForm();
     refreshTimeline();
     time = mode === 'build' ? tl.horizon : 0;
-    say(mode === 'build' ? `Planning vehicle ${active}. Start with a depot.` : '');
+    say(mode === 'build' ? `Planning vehicle ${active}: drag from ${currentNode(active)} to a depot to start.` : '');
     render();
   };
   const setSource = next => {
@@ -412,6 +415,7 @@
     return { s, me: s.vs[active], last: myPlan[active].at(-1) };
   };
   const closeLoadForm = () => { pendingDepot = null; loadForm.hidden = true; };
+  const currentNode = id => myPlan[id].at(-1)?.node ?? byId[id].home;
   const commit = (stop, note) => {
     myPlan[active].push(stop);
     refreshTimeline();
@@ -484,7 +488,73 @@
   });
   loadForm.addEventListener('keydown', e => { if (e.key === 'Escape') { closeLoadForm(); say(''); } });
 
-  nodeLayer.addEventListener('click', e => { const g = e.target.closest('[data-node]'); if (g) clickNode(g.dataset.node); });
+  // ---------- Connecting stops by dragging ----------
+  // Press on the active vehicle's current stop and release on the next one.
+  // Starting on another vehicle's current stop switches to that vehicle.
+  let drag = null, suppressClick = false;
+  const toSvg = e => {
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX; pt.y = e.clientY;
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+  };
+  const nodeAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-node]')?.dataset.node ?? null;
+  const clearTargets = () => { for (const g of Object.values(nodeEls)) g.classList.remove('is-target'); };
+  const endDrag = () => { drag = null; dragLine.setAttribute('visibility', 'hidden'); clearTargets(); svg.classList.remove('is-dragging'); };
+
+  nodeLayer.addEventListener('pointerdown', e => {
+    if (mode !== 'build' || e.button !== 0) return;
+    const g = e.target.closest('[data-node]');
+    if (!g) return;
+    const from = g.dataset.node;
+    const s = stateAt(tl, tl.horizon);
+    if (currentNode(active) !== from || s.vs[active].done) {
+      const other = vehicles.find(v => v.id !== active && !s.vs[v.id].done && currentNode(v.id) === from);
+      if (!other) {
+        // A plain click here is still handled by the click listener, which replaces this hint.
+        say(s.vs[active].done
+          ? `Vehicle ${active} is back at ${byId[active].home}. Undo to extend its route, or pick the other vehicle.`
+          : `Drag from the stop with the gold ring, ${currentNode(active)}, where vehicle ${active} is now.`, 'error');
+        return;
+      }
+      active = other.id;
+      closeLoadForm();
+      say(`Planning vehicle ${active}.`);
+      render();
+    }
+    e.preventDefault();
+    drag = { from, x: nodes[from].x, y: nodes[from].y, moved: false };
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const p = toSvg(e);
+    if (!drag.moved && Math.hypot(p.x - drag.x, p.y - drag.y) < 12) return;
+    drag.moved = true;
+    svg.classList.add('is-dragging');
+    dragLine.setAttribute('d', `M${drag.x},${drag.y} L${p.x},${p.y}`);
+    dragLine.setAttribute('visibility', 'visible');
+    const over = nodeAt(e);
+    clearTargets();
+    if (over && over !== drag.from) nodeEls[over].classList.add('is-target');
+  });
+  svg.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const { from, moved } = drag;
+    const to = nodeAt(e);
+    endDrag();
+    if (!moved) return; // a click: handled by the click listener
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    if (to && to !== from) clickNode(to);
+    else say('Release the line on a depot, a station or the home garage.', 'error');
+  });
+  svg.addEventListener('pointercancel', endDrag);
+
+  nodeLayer.addEventListener('click', e => {
+    if (suppressClick) return;
+    const g = e.target.closest('[data-node]');
+    if (g) clickNode(g.dataset.node);
+  });
   nodeLayer.addEventListener('keydown', e => {
     const g = e.target.closest('[data-node]');
     if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); clickNode(g.dataset.node); }
@@ -532,7 +602,7 @@
         refreshTimeline(); time = tl.horizon; say(`Vehicle ${active} cleared.`); return render();
       case 'clear-all':
         closeLoadForm(); for (const v of vehicles) myPlan[v.id] = [];
-        refreshTimeline(); time = tl.horizon; say('Start over: pick a vehicle and click a depot.'); return render();
+        refreshTimeline(); time = tl.horizon; say(`Start over: drag from ${currentNode(active)} to a depot.`); return render();
       case 'replay':
         source = 'mine';
         for (const x of widget.querySelectorAll('[data-source]')) x.setAttribute('aria-pressed', String(x.dataset.source === 'mine'));
@@ -549,6 +619,5 @@
     render();
   });
 
-  refreshTimeline();
-  render();
+  setMode('build');
 })();
