@@ -224,3 +224,6 @@ pages/static/js/config.js
 .pdf-build/
 .codex/
 .agents/
+
+# Local copy of the bachelor thesis (published on Google Drive)
+thesis/

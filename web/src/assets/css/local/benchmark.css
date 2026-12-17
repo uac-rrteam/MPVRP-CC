@@ -53,7 +53,7 @@ main.article > * + * { margin-block-start: var(--space-s); }
 .title-block h1 {
   font-size: var(--size-step-2);
   line-height: var(--leading-fine, 1.2);
-  max-inline-size: 30ch;
+  max-inline-size: none;
   margin-inline: auto;
 }
 .authors { color: var(--color-text-accent); }
